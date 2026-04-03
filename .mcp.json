@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "n8n-isomer": {
+      "type": "http",
+      "url": "https://isomer.app.n8n.cloud/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlY2ZjZjg2Ny01ZWQ2LTRlMDctOTIwNS1hNzZjNjBkYTlhMmIiLCJpc3MiOiJuOG4iLCJhdWQiOiJtY3Atc2VydmVyLWFwaSIsImp0aSI6Ijk4YzkxZjQwLTQ4ODQtNDQ4Mi05YWQwLTU4ZThiMjA2NWJlYSIsImlhdCI6MTc3NTE3NDE4MX0.nCBkmA6JQYjmQRYtLOKRS4pYA5XGRdU2gngAXuN8SC8",
+        "Accept": "application/json, text/event-stream"
+      }
+    }
+  }
+}

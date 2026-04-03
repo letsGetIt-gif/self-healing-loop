@@ -1,0 +1,77 @@
+{
+  "name": "Self-Healing Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger-001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code Node: \"Prune Workflow JSON\"\n// QA-reviewed: April 2, 2026\nconst workflow = $input.first().json.workflow;\nconst failedNodeName = $input.first().json.execution?.lastNodeExecuted;\n\nif (!failedNodeName || !workflow || !workflow.nodes) return $input.all();\n\nconst failedNode = workflow.nodes.find(n => n.name === failedNodeName);\nif (!failedNode) return $input.all();\n\nconst neighborNames = new Set();\n\nif (workflow.connections?.main?.[failedNodeName]) {\n  workflow.connections.main[failedNodeName].forEach(outputGroup => {\n    if (Array.isArray(outputGroup)) {\n      outputGroup.forEach(c => { if (c?.node) neighborNames.add(c.node); });\n    }\n  });\n}\n\nObject.keys(workflow.connections?.main || {}).forEach(sourceNode => {\n  workflow.connections.main[sourceNode].forEach(outputGroup => {\n    if (Array.isArray(outputGroup)) {\n      outputGroup.forEach(c => {\n        if (c?.node === failedNodeName) neighborNames.add(sourceNode);\n      });\n    }\n  });\n});\n\nconst prunedNodes = workflow.nodes.filter(n =>\n  n.name === failedNodeName || neighborNames.has(n.name)\n);\n\nconst subgraphNodeNames = new Set(prunedNodes.map(n => n.name));\nconst prunedConnections = { main: {} };\nprunedNodes.forEach(node => {\n  if (workflow.connections?.main?.[node.name]) {\n    prunedConnections.main[node.name] = workflow.connections.main[node.name].map(outputGroup =>\n      Array.isArray(outputGroup)\n        ? outputGroup.filter(c => subgraphNodeNames.has(c?.node))\n        : outputGroup\n    );\n  }\n});\n\nconst errorMessage = $input.first().json.execution?.error?.message || 'Unknown error';\nconst isKnownTransient = /rate limit|timeout|503|429/i.test(errorMessage);\n\nreturn [{\n  json: {\n    pruned_workflow: {\n      nodes: prunedNodes,\n      connections: prunedConnections\n    },\n    error_context: {\n      failedNodeName,\n      errorMessage,\n      executionId: $input.first().json.execution?.id || 'Unknown',\n      workflowId: $input.first().json.workflow?.id || 'Unknown',\n      workflowName: $input.first().json.workflow?.name || 'Unknown'\n    },\n    interactive_mode: !isKnownTransient,\n    hide_in_task_list: false\n  }\n}];"
+      },
+      "id": "prune-workflow-001",
+      "name": "Prune Workflow JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.manus.im/v2/task.create",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-manus-api-key",
+              "value": "={{ $env.MANUS_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  message: {\n    content: [\n      {\n        type: 'text',\n        text: `SELF-HEALING TASK\\n\\nSource: n8n\\nWorkflow: ${$json.error_context.workflowName} (ID: ${$json.error_context.workflowId})\\nFailed Node: ${$json.error_context.failedNodeName}\\nError: ${$json.error_context.errorMessage}\\nExecution ID: ${$json.error_context.executionId}\\n\\nSubgraph (failed node + neighbors):\\n${JSON.stringify($json.pruned_workflow, null, 2)}\\n\\nDiagnose the root cause and apply a fix using the n8n MCP server. Commit to healing-branch before deploying.`\n      }\n    ]\n  },\n  project_id: 'Fx6UqVPMebS88npbysttFy',\n  hide_in_task_list: $json.hide_in_task_list,\n  interactive_mode: $json.interactive_mode\n}) }}"
+      },
+      "id": "manus-api-001",
+      "name": "Send to Manus Self-Healing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prune Workflow JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prune Workflow JSON": {
+      "main": [
+        [
+          {
+            "node": "Send to Manus Self-Healing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

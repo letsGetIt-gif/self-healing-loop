@@ -1,0 +1,62 @@
+{
+  "name": "GAS Error Handler Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gas-error-handler",
+        "responseMode": "onReceived",
+        "responseCode": 200
+      },
+      "id": "gas-webhook-001",
+      "name": "GAS Error Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "gas-error-handler"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.manus.im/v2/task.create",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-manus-api-key",
+              "value": "={{ $env.MANUS_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  message: {\n    content: [\n      {\n        type: 'text',\n        text: `SELF-HEALING TASK\\n\\nSource: Google Apps Script\\nScript: ${$json.body.scriptName}\\nScript ID: ${$json.body.scriptId || 'Unknown'}\\nError: ${$json.body.errorMessage}\\nStack Trace: ${$json.body.stackTrace}\\nTimestamp: ${$json.body.timestamp}\\n\\nDiagnose the root cause and apply a fix using clasp. Commit to healing-branch before deploying.`\n      }\n    ]\n  },\n  project_id: 'Fx6UqVPMebS88npbysttFy',\n  hide_in_task_list: false,\n  interactive_mode: false\n}) }}"
+      },
+      "id": "gas-manus-001",
+      "name": "Send GAS Error to Manus",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    }
+  ],
+  "connections": {
+    "GAS Error Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send GAS Error to Manus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
