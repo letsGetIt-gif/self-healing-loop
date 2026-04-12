@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "n8n-isomer": {
+      "type": "http",
+      "url": "https://isomer.app.n8n.cloud/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer <N8N_MCP_TOKEN>"
+      }
+    },
+    "zoho-crm": {
+      "type": "http",
+      "url": "https://100kweek-919874067.zohomcp.com/mcp/14d8bc54a979cea9f48d895cd4a78bb8/message"
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=lmkkwsimbsuvhqrbcnbl"
+    }
+  }
+}
